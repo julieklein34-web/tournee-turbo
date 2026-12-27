@@ -11,9 +11,9 @@ iOS 16 ou plus récent. Le jeu est dans `www/`, l'enveloppe iPhone dans `App/`. 
 Avec un compte gratuit, l'app cesse de s'ouvrir au bout de 7 jours : il suffit de relancer ▶.
 
 ## Sans Mac
-1. Mets ce dossier dans un dépôt GitHub. L'onglet **Actions** compile l'app sur un Mac de GitHub.
-2. Télécharge `TourneeTurbo-ipa` à la fin de la compilation.
-3. Ce fichier n'est pas signé. Un outil tiers comme Sideloadly (Windows ou Mac) le signe avec ton compte Apple et l'installe par câble. Même limite de 7 jours avec un compte gratuit.
+1. À chaque modification, GitHub compile l'app sur un Mac et la dépose dans la page **Releases** du dépôt.
+2. Télécharge `TourneeTurbo.ipa` depuis un ordinateur Windows.
+3. Ce fichier n'est pas signé. Un outil tiers comme Sideloadly le signe avec un compte Apple et l'installe par câble. Avec un compte gratuit, il faut recommencer tous les 7 jours.
 
 ## App Store
 Il faut le programme développeur Apple (payant, à l'année). Dans Xcode : **Product > Archive**, puis **Distribute App**. TestFlight permet de le faire essayer avant la publication.

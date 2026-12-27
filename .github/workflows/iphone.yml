@@ -1,8 +1,12 @@
 # Compile l'app sur un Mac de GitHub et fournit un .ipa non signé + une capture du simulateur
 name: App iPhone
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths: ['App/**', 'www/**', 'TourneeTurbo.xcodeproj/**', '.github/workflows/iphone.yml']
+  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: macos-26
@@ -37,3 +41,10 @@ jobs:
           name: capture-simulateur
           path: capture.png
           if-no-files-found: ignore
+      - name: Déposer l'app dans Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILES=out/TourneeTurbo.ipa
+          if [ -f capture.png ]; then FILES="$FILES capture.png"; fi
+          gh release create "v1.0-${{ github.run_number }}" $FILES --title "Tournée Turbo 1.0 (${{ github.run_number }})" --notes "App iPhone non signée : à installer avec Sideloadly."
