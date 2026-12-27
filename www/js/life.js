@@ -3,14 +3,16 @@ import * as THREE from 'three';
 import { Builder } from './vehicle.js';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
 import { rng, clamp, lerp, biome, CLS, HALF, CFG, MAP } from './terrain.js';
-import { U, pbr } from './materials.js';
+import { canvasTex, U, pbr } from './materials.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0);
 const SET = {
   region: { eglise: 1, moulin: 4, ballon: 5, betes: ['mouton', 'vache'] }, ile: { eglise: 1, moulin: 1, ballon: 2, betes: ['chevre'] },
   fjords: { eglise: 1, ballon: 2, betes: ['renne'], glace: 46, phare: 3 }, desert: { eglise: 1, ballon: 6, betes: ['chameau'], pyramide: 4, ruine: 5 },
-  volcans: { eglise: 1, betes: ['chevre'], volcan: [[-620, -640, 430], [820, -420, 260], [760, 980, 230]], geyser: 9 }, automne: { eglise: 1, moulin: 7, ballon: 6, betes: ['mouton', 'cerf'] }
-}[MAP];
+  volcans: { eglise: 1, betes: ['chevre'], volcan: [[-620, -640, 430], [820, -420, 260], [760, 980, 230]], geyser: 9 }, automne: { eglise: 1, moulin: 7, ballon: 6, betes: ['mouton', 'cerf'] },
+  alpages: { eglise: 1, ballon: 3, betes: ['vache', 'chevre'] }, savane: { ballon: 5, betes: ['chameau', 'vache'], ruine: 2 }, archipel: { eglise: 1, phare: 5, betes: ['chevre'] },
+  nuit: { eglise: 1, moulin: 3, phare: 1, betes: ['cerf'] }, canyon: { eglise: 1, ballon: 4, betes: ['chevre'], ruine: 4 }, collines: { eglise: 1, moulin: 5, ballon: 5, betes: ['mouton', 'vache'] }
+}[MAP] || {};
 const STY = { sud: ['#efe0c2', '#a5583a', 'plaster'], nord: ['#7c2a1e', '#3b3c42', 'wood'], desert: ['#efe2c8', '#2f7d78', 'plaster'], pierre: ['#6f6560', '#2f2a2c', 'plaster'], automne: ['#d8cbb2', '#5a3a30', 'plaster'] }[CFG.style];
 
 function beast(k) {
@@ -76,7 +78,7 @@ export function buildLife({ scene, T, W, B, free, circle, G }) {
   }
 
   // timbres dorés cachés au bout des petits chemins
-  { const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#fff3d2'; g.fillRect(0, 0, 128, 160); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i <= 8; i++) for (const y of [0, 160]) { g.beginPath(); g.arc(i * 16, y, 5.5, 0, 7); g.fill(); } for (let i = 0; i <= 10; i++) for (const x of [0, 128]) { g.beginPath(); g.arc(x, i * 16, 5.5, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over'; g.fillStyle = '#e0631f'; g.fillRect(16, 16, 96, 128); g.fillStyle = '#ffd37a'; g.beginPath(); g.arc(64, 66, 30, 0, 7); g.fill(); g.fillStyle = '#7d2a14'; g.beginPath(); g.moveTo(16, 120); g.lineTo(50, 74); g.lineTo(74, 104); g.lineTo(90, 86); g.lineTo(112, 118); g.lineTo(112, 144); g.lineTo(16, 144); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const mat = new THREE.MeshBasicMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide, color: new THREE.Color(1.7, 1.6, 1.35) }), geo = new THREE.PlaneGeometry(1.5, 1.88), cand = []; for (const p of T.paths) if (p.c === 'P' && p.n.length > 10) for (let k = 5; k < p.n.length - 4; k += 6) { const n = nodes[p.n[k]]; if (!n.deck && Math.hypot(n.x, n.z - 228) > 120) cand.push(n); }
+  { const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff3d2'; g.fillRect(0, 0, 128, 160); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i <= 8; i++) for (const y of [0, 160]) { g.beginPath(); g.arc(i * 16, y, 5.5, 0, 7); g.fill(); } for (let i = 0; i <= 10; i++) for (const x of [0, 128]) { g.beginPath(); g.arc(x, i * 16, 5.5, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over'; g.fillStyle = '#e0631f'; g.fillRect(16, 16, 96, 128); g.fillStyle = '#ffd37a'; g.beginPath(); g.arc(64, 66, 30, 0, 7); g.fill(); g.fillStyle = '#7d2a14'; g.beginPath(); g.moveTo(16, 120); g.lineTo(50, 74); g.lineTo(74, 104); g.lineTo(90, 86); g.lineTo(112, 118); g.lineTo(112, 144); g.lineTo(16, 144); g.fill(); const t = canvasTex(c, 4); const mat = new THREE.MeshBasicMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide, color: new THREE.Color(1.7, 1.6, 1.35) }), geo = new THREE.PlaneGeometry(1.5, 1.88), cand = []; for (const p of T.paths) if (p.c === 'P' && p.n.length > 10) for (let k = 5; k < p.n.length - 4; k += 6) { const n = nodes[p.n[k]]; if (!n.deck && Math.hypot(n.x, n.z - 228) > 120) cand.push(n); }
     for (let need = 420; need > 40 && L.stamps.length < 12; need *= .82) for (let i = 0; i < 60 && L.stamps.length < 12; i++) { const n = cand[R() * cand.length | 0]; if (!n || L.stamps.some(s => Math.hypot(s.x - n.x, s.z - n.z) < need)) continue; const m = new THREE.Mesh(geo, mat); m.position.set(n.x, height(n.x, n.z) + 1.7, n.z); scene.add(m); mark('timbre', n.x, n.z, 7); L.stamps.push({ x: n.x, z: n.z, y: m.position.y, m, got: false }); }
     tick.push((t, dt, car) => { L.stamps.forEach((s, i) => { if (s.got) return; const d = Math.hypot(s.x - car.p.x, s.z - car.p.z); s.m.visible = d < 260; s.m.rotation.y = t * 1.8 + i; s.m.position.y = s.y + Math.sin(t * 2.2 + i) * .18; if (d < 3.2 && Math.abs(car.p.y - s.y) < 4) { s.got = true; s.m.visible = false; L.onStamp?.(i, s); } }); }); }
   L.take = bits => L.stamps.forEach((s, i) => { if (bits >> i & 1) { s.got = true; s.m.visible = false; } });

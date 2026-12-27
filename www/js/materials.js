@@ -150,7 +150,7 @@ export function pbr(kind, params = {}, opt = {}) {
       { vec3 P=${obj ? 'vOP' : 'wP'}; vec3 Nn=${obj ? 'normalize(vON)' : 'normalize((vec4(normal,0.)*viewMatrix).xyz)'};
       ${KIND[kind]}
       ${kind === 'none' || kind === 'leaf' || kind === 'cloth' ? '' : obj ? 'normal=normalize(normalMatrix*Nn);' : 'normal=normalize((viewMatrix*vec4(Nn,0.)).xyz);'} }
-      ${opt.soft ? 'if(length(vViewPosition)<3.+3.5*fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5)) discard; normal=faceDirection<0.?-normal:normal;' : ''}${opt.up ? 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' : ''}
+      ${opt.soft ? 'if(length(vViewPosition)<3.+3.5*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard; normal=faceDirection<0.?-normal:normal;' : ''}${opt.up ? 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' : ''}
       float sv=sunVis(wP);`);
     f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=sv*(1.+caus*2.2);'));
     f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -166,11 +166,24 @@ export function pbr(kind, params = {}, opt = {}) {
   return m;
 }
 
+// Dessin -> texture : les pixels et toutes les tailles réduites sont calculés ici, car certains iPhone les laissent vides.
+// ref = seuil de transparence : chaque taille réduite garde la même surface de feuillage, sinon les arbres disparaissent au loin.
+export function canvasTex(c, aniso = 1, ref = 0) {
+  let w = c.width, h = c.height; const src = c.getContext('2d').getImageData(0, 0, w, h).data; let d = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) d.set(src.subarray(j * w * 4, (j + 1) * w * 4), (h - 1 - j) * w * 4);
+  const cover = (a, k) => { let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] * k > ref * 255) n++; return n / (a.length / 4); }, goal = ref ? cover(d, 1) : 0, mips = [{ data: d, width: w, height: h }];
+  while (w > 1 || h > 1) {
+    const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), o = new Uint8Array(W * H * 4);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let r = 0, g = 0, b = 0, a = 0; for (let q = 0; q < 4; q++) { const k = (Math.min(h - 1, j * 2 + (q >> 1)) * w + Math.min(w - 1, i * 2 + (q & 1))) * 4, m = d[k + 3] + .01; r += d[k] * m; g += d[k + 1] * m; b += d[k + 2] * m; a += m; } const k = (j * W + i) * 4; o[k] = r / a; o[k + 1] = g / a; o[k + 2] = b / a; o[k + 3] = a / 4; }
+    d = o; w = W; h = H; let out = o; if (ref) { let lo = .5, hi = 6; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; cover(o, m) < goal ? lo = m : hi = m; } out = o.slice(); for (let i = 3; i < out.length; i += 4) out[i] = Math.min(255, o[i] * hi); } mips.push({ data: out, width: w, height: h });
+  }
+  const t = new THREE.DataTexture(mips[0].data, c.width, c.height, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; return t;
+}
+
 export const SKY = `
 vec3 skyCol(vec3 d,vec3 S){ float y=max(d.y,0.), m=max(dot(d,S),0.);
   vec3 c=mix(${v3(CFG.sky.h)},${v3(CFG.sky.m)},smoothstep(0.,.34,y)); c=mix(c,${v3(CFG.sky.t)},smoothstep(.25,.95,y));
   c=mix(c,c*vec3(.70,.78,.98),(1.-m)*.55*(1.-smoothstep(0.,.5,y)));
-  c+=${v3(CFG.sky.g)}*pow(m,7.)*.75+vec3(2.2,1.3,.55)*pow(m,60.)*.9; return c; }`;
+  c+=${v3(CFG.sky.g)}*pow(m,7.)*.75+${CFG.nuit ? 'vec3(.30,.36,.50)' : 'vec3(2.2,1.3,.55)'}*pow(m,60.)*.9; return c; }`;
 export function makeSky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { uSun: U.sun, uDetail: U.detail, uTime: U.time, uDisc: { value: 1 } },
@@ -179,7 +192,7 @@ export function makeSky() {
     void main(){ vec3 d=normalize(vD); vec3 c=skyCol(d,uSun); float m=max(dot(d,uSun),0.);
       if(d.y>0.){ vec2 q=d.xz/(d.y+.16); float a=texture2D(uDetail,q*.055+uTime*.0006).a, b=texture2D(uDetail,q*.21-uTime*.0004).r;
         float k=smoothstep(.50,.92,a*.72+b*.36)*smoothstep(.03,.24,d.y); vec3 cc=mix(${v3(CFG.sky.c)},${v3(CFG.sky.cl)},pow(m,3.)*.8+b*.28); c=mix(c,cc,k*.66); }
-      c+=vec3(16.,9.,3.2)*smoothstep(.9990,.9998,m)*uDisc; if(d.y<0.) c=mix(c,${v3(CFG.sky.sol)},smoothstep(0.,-.12,d.y)); gl_FragColor=vec4(c,1.); }`
+      ${CFG.nuit ? 'vec3 g3=d*170.; vec3 cl=floor(g3); float hs=fract(sin(dot(cl,vec3(12.9,78.2,37.7)))*43758.5); c+=vec3(.75,.82,1.)*step(.9965,hs)*smoothstep(.34,.0,length(fract(g3)-.5))*smoothstep(.02,.3,d.y)*1.5*uDisc;' : ''} c+=${CFG.nuit ? 'vec3(3.4,3.7,4.2)' : 'vec3(16.,9.,3.2)'}*smoothstep(${CFG.nuit ? '.9988,.9992' : '.9990,.9998'},m)*uDisc; if(d.y<0.) c=mix(c,${v3(CFG.sky.sol)},smoothstep(0.,-.12,d.y)); gl_FragColor=vec4(c,1.); }`
   });
   const s = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat); s.frustumCulled = false; s.renderOrder = -10; return s;
 }

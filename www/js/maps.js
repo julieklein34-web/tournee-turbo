@@ -33,6 +33,11 @@ const laveZ = x => 640 + 170 * Math.sin(x * .0026 + 2) + 40 * Math.sin(x * .01),
 const riv = x => -140 + 250 * Math.sin(x * .0021 + 1.1) + 60 * Math.sin(x * .0083);
 const canal = (h, d, w, bank, fond) => lerp(h, fond, 1 - ss(w, w + bank, d));
 
+// un sol plat et sec autour de chaque village, pour les mondes d'eau
+const poser = (h, x, z, hubs, y = 6) => { for (const [a, b] of hubs) { const q = Math.hypot(x - a, z - b); if (q < 150) h = Math.max(h, lerp(h, y, 1 - ss(55, 150, q))); } return h; };
+const JOUR = { sky: { h: [.66, .76, .86], m: [.27, .47, .76], t: [.07, .20, .50], g: [.55, .48, .36], c: [.80, .84, .90], cl: [1.7, 1.65, 1.55], sol: [.26, .30, .20], n: .52 }, fog: { a: [.44, .54, .66], b: [.74, .74, .74], g: [.6, .52, .4], k: .7 } };
+const M_CAN = mesas(84, 44, 1536, 46).map(([a, b, r, h]) => [a, b, r * 1.12, h * 1.75]), H_ARC = [[430, 120, 'Port-Corail'], [980, 260, 'Les Pilotis'], [1120, -420, 'Le Phare'], [600, -940, 'Anse Noire'], [-80, -880, 'Baie des Voiles'], [-700, -1000, 'La Passe'], [-1100, -500, 'Les Filaos'], [-1000, 120, 'Le Lagon'], [-500, 60, 'Cocoteraie'], [-820, 980, 'Pointe Sud'], [160, 1080, 'L’Atoll'], [980, 1060, 'La Vigie']];
+
 export const MAPS = {
   region: { name: 'La Région', km: '2 km', txt: 'Champs, forêt, col en lacets, canyon et autoroute' },
   ile: { name: 'L’Île', km: '1 km', txt: 'Village, lagon et falaises rouges', N: 512, CELL: 2 },
@@ -99,6 +104,73 @@ export const MAPS = {
     biome(x, z) { const f = ss(.44, .55, fbm(x * .0058 + 3, z * .0058, 3)); return { canyon: 0, alp: 0, forest: f, field: 1 - f }; },
     hway: [[-1345, -760], [-1050, -800], [-560, -700], [-80, -760], [420, -700], [900, -780], [1345, -720]], ix: [2, 5], br: [3, 1],
     hubs: [[400, 200, 'Les Érables'], [980, 330, 'Vieux-Moulin'], [1130, -340, 'Haute-Vigne'], [620, -1080, 'Le Prieuré'], [-120, -1120, 'Champignac'], [-880, -1120, 'Bois-Roux'], [-1140, -300, 'La Châtaigne'], [-560, -160, 'Pont-Vieux'], [-1040, 780, 'L’Étang'], [-360, 780, 'Clairière'], [300, 1100, 'Trois-Chemins'], [1040, 1040, 'La Lisière']], ring: 8
+  },
+  alpages: {
+    name: 'Les Hauts Cols', km: '3 km', txt: 'Cols de montagne, lacs d’altitude et alpages en plein jour', N: 1024, CELL: 3, sun: [-.46, .66, .60], seed: 33, style: 'nord', pierre: '#a9a8a2', dust: [.66, .60, .50],
+    light: { col: '#fff0da', int: 4.7, env: 1.15, exp: 1.0, tint: [1, 1, 1] }, ...JOUR, eau: { a: [.03, .20, .24], b: [.01, .075, .11] },
+    pal: { herbe: [[.10, .19, .035], [.25, .34, .075]], sec: [.32, .33, .12], alp: [[.17, .235, .06], [.30, .345, .12]], rg: [[.21, .21, .21], [.50, .49, .47]], neige: [118, 150], terre: [[.32, .25, .18], [.56, .47, .36]] },
+    veg: { pine: 5200, tree: 700, tuft: 14000, hue: [82, 26], sat: 36, tint: [.20, .08], tuftHue: [.22, .06, .42, .62] }, carte: { a: [150, 146, 130], b: [66, 104, 62], c: [128, 158, 80], d: [160, 160, 150], eau: [48, 116, 140] },
+    height(x, z, H) {
+      const n = fbm(x * .0024 + 21, z * .0024 + 4, 3), m = fbm(x * .010, z * .010, 4), r = ridge(x, z, .0030, 5, 77); let h = 26 + (n - .42) * 58 + (m - .5) * 9 + Math.pow(Math.max(0, r - .56) / .44, 1.5) * 105 + bord(x, z, H) * (70 + r * 110); h = Math.max(h, 4);
+      for (const [lx, lz, lr] of [[-560, 420, 130], [720, -560, 110], [560, 760, 100], [-840, -760, 95]]) h = canal(h, Math.hypot(x - lx, z - lz) + (m - .5) * 80, lr * .6, 130, -7); return village(h, x, z);
+    },
+    biome(x, z) { const w = fbm(x * .0055 + 13, z * .0055 + 2, 3), f = ss(.47, .58, w); return { canyon: 0, alp: ss(.44, .34, w), forest: f, field: (1 - f) * .8 }; },
+    hway: [[-1345, 780], [-1000, 840], [-540, 760], [-80, 800], [380, 860], [900, 760], [1345, 820]], ix: [2, 4], br: [3, 1],
+    hubs: [[420, 130, 'Les Clarines'], [1040, 220, 'Col du Loup'], [1120, -260, 'Pierre-Blanche'], [560, -1040, 'Le Refuge'], [-80, -980, 'Haute-Combe'], [-560, -1060, 'La Bergerie'], [-1120, -420, 'Lac Bleu'], [-980, 140, 'Les Mélèzes'], [-380, -240, 'Val-Dessous'], [-980, 1120, 'La Fruitière'], [120, 1120, 'Le Tunnel'], [1040, 1100, 'Aiguille-Verte']], ring: 8
+  },
+  savane: {
+    name: 'La Savane', km: '3 km', txt: 'Herbes dorées, pistes rouges et longues courbes rapides', N: 1024, CELL: 3, sun: [-.58, .36, -.73], seed: 52, style: 'sud', pierre: '#c08a5c', dust: [.80, .46, .26],
+    light: { col: '#ffc98c', int: 5.2, env: 1, exp: 1.08, tint: [1.05, 1, .92] }, sky: { h: [1.0, .70, .42], m: [.46, .54, .60], t: [.14, .28, .48], g: [1.2, .68, .28], c: [.72, .62, .54], cl: [1.9, 1.3, .85], sol: [.42, .28, .12], n: .62 }, fog: { a: [.66, .48, .32], b: [.98, .68, .40], g: [1.2, .7, .3], k: .8 },
+    pal: { herbe: [[.34, .25, .07], [.58, .44, .15]], sec: [.58, .42, .17], sous: [[.24, .16, .06], [.40, .28, .10]], terre: [[.42, .18, .09], [.66, .33, .18]], terre2: [[.44, .19, .09], [.68, .34, .18]], sand: [[.46, .24, .11], [.68, .42, .22]], neige: [900, 901] },
+    veg: { tree: 1500, tuft: 17000, hue: [58, 26], sat: 34, tint: [.12, .08], tuftHue: [.10, .04, .5, .62], cactus: 0 }, carte: { a: [200, 140, 80], b: [150, 132, 66], c: [206, 170, 92], d: [190, 150, 90], eau: [54, 112, 112] },
+    height(x, z, H) {
+      const n = fbm(x * .0022 + 7, z * .0022 + 31, 3), m = fbm(x * .010, z * .010, 4), r = ridge(x, z, .0042, 4, 18); let h = 15 + (n - .45) * 52 + (m - .5) * 9 + Math.max(0, r - .72) * 190 + bord(x, z, H) * (36 + r * 60); h = Math.max(h, 3.4);
+      for (const [lx, lz, lr] of [[-420, -420, 80], [760, 520, 90], [-900, 700, 70], [420, -900, 74]]) h = canal(h, Math.hypot(x - lx, z - lz) + (m - .5) * 50, lr * .6, 110, -2.4); return village(h, x, z);
+    },
+    biome(x, z) { const w = fbm(x * .005 + 23, z * .005, 3), c = ss(.40, .30, w), f = ss(.60, .70, w); return { canyon: c * .8, alp: 0, forest: f, field: (1 - f) * (1 - c * .8) }; },
+    hway: [[-1345, 160], [-1040, 100], [-620, 190], [-300, 560], [240, 640], [820, 760], [1345, 700]], ix: [2, 5], br: [4, 1],
+    hubs: [[380, 200, 'Les Acacias'], [1060, 120, 'La Lisière Rouge'], [1120, -520, 'Point d’Eau'], [560, -1120, 'Le Grand Rocher'], [-60, -760, 'Termitières'], [-640, -1080, 'La Réserve'], [-1140, -680, 'Camp Nord'], [-520, -120, 'Le Baobab'], [-1080, 460, 'La Piste'], [-440, 1080, 'Hautes-Herbes'], [340, 1060, 'La Gare'], [1100, 1120, 'Camp Sud']], ring: 8
+  },
+  archipel: {
+    name: 'L’Archipel', km: '3 km', txt: 'Lagon turquoise, longs ponts et palmiers', N: 1024, CELL: 3, sun: [-.50, .62, -.60], seed: 61, style: 'sud', pierre: '#e9dcc0', dust: [.90, .80, .62],
+    light: { col: '#fff0d2', int: 4.9, env: 1.1, exp: 1.0, tint: [1.02, 1, .97] }, ...JOUR, eau: { a: [.03, .42, .42], b: [.008, .16, .23] },
+    pal: { herbe: [[.11, .21, .04], [.28, .37, .085]], sable: [.92, .82, .62], sous: [[.10, .13, .035], [.20, .24, .07]], neige: [900, 901], terre: [[.52, .42, .29], [.80, .69, .51]] },
+    veg: { palm: 2600, tree: 1500, tuft: 11000, hue: [82, 30], sat: 42, tint: [.22, .08], tuftHue: [.22, .06, .45, .6] }, carte: { a: [220, 196, 146], b: [70, 122, 70], c: [122, 164, 84], d: [150, 150, 140], eau: [60, 178, 180] },
+    height(x, z, H) {
+      const n = fbm(x * .0040 + 11, z * .0040 + 19, 4), m = fbm(x * .012, z * .012, 4), p = Math.max(0, fbm(x * .0052 + 60, z * .0052, 3) - .55); let h = (n - .43) * 120 + (m - .5) * 10; h = h < 0 ? Math.max(h * .5, -9) : 2 + h * .75 + p * 170 * ss(0, 20, h); h = lerp(h, -10, bord(x, z, H)); return village(poser(h, x, z, H_ARC), x, z);
+    },
+    biome(x, z) { const w = fbm(x * .006 + 5, z * .006, 3), f = ss(.48, .58, w); return { canyon: 0, alp: 0, forest: f, field: (1 - f) }; },
+    hway: [[-1345, 560], [-1000, 520], [-500, 600], [0, 700], [520, 640], [960, 700], [1345, 640]], ix: [2, 5], br: [4, 1], hubs: H_ARC, ring: 9
+  },
+  nuit: {
+    name: 'La Nuit Bleue', km: '3 km', txt: 'Pleine lune, phares allumés et fenêtres éclairées', N: 1024, CELL: 3, sun: [-.52, .52, -.68], seed: 73, style: 'automne', pierre: '#7d828c', phares: 1, nuit: 1, dust: [.22, .23, .28],
+    light: { col: '#a9c0ff', int: 2.3, env: 1.5, exp: 1.75, tint: [.93, .98, 1.08] }, sky: { h: [.085, .125, .23], m: [.030, .050, .115], t: [.008, .015, .045], g: [.20, .26, .42], c: [.05, .065, .11], cl: [.26, .32, .48], sol: [.03, .04, .06], n: .46 }, fog: { a: [.045, .065, .12], b: [.12, .165, .28], g: [.16, .21, .34], k: .9 }, eau: { a: [.015, .05, .09], b: [.004, .015, .035] },
+    veg: { pine: 2600, tree: 3200, tuft: 11000, hue: [78, 34], sat: 28, tint: [.16, .12] }, pal: { neige: [900, 901] }, carte: { a: [70, 74, 90], b: [36, 52, 62], c: [58, 72, 84], d: [80, 84, 96], eau: [24, 52, 88] },
+    height(x, z, H) {
+      const n = fbm(x * .0030 + 44, z * .0030 + 8, 3), m = fbm(x * .011, z * .011, 4), r = ridge(x, z, .0038, 4, 90), d = Math.abs(z + 60 + 210 * Math.sin(x * .0024) + 50 * Math.sin(x * .008)) * .86; let h = 18 + (n - .44) * 82 + (m - .5) * 20 + Math.max(0, r - .6) * 150 + bord(x, z, H) * (45 + r * 70); h = Math.max(h, 3); return village(canal(h, d + (m - .5) * 30, 24, 60, -4), x, z);
+    },
+    biome(x, z) { const f = ss(.46, .57, fbm(x * .0056 + 31, z * .0056, 3)); return { canyon: 0, alp: 0, forest: f, field: 1 - f }; },
+    hway: [[-1345, 520], [-1000, 600], [-560, 520], [-60, 620], [440, 560], [900, 640], [1345, 560]], ix: [2, 4], br: [3, 5],
+    hubs: [[400, 140, 'Les Lampions'], [1060, 180, 'Veilleur'], [1100, -460, 'L’Observatoire'], [540, -1020, 'Grande-Ourse'], [-120, -1080, 'Minuit'], [-760, -1040, 'La Chouette'], [-1130, -420, 'Lune-Basse'], [-880, 160, 'Les Brumes'], [-420, 200, 'Relais 24'], [-980, 1060, 'Belle-Étoile'], [80, 1060, 'La Verrière'], [980, 1080, 'Dernier-Train']], ring: 8
+  },
+  canyon: {
+    name: 'Le Canyon Rouge', km: '3 km', txt: 'Mesas géantes, routes au pied des falaises et ciel de cuivre', N: 1024, CELL: 3, sun: [-.60, .33, -.73], seed: 84, style: 'sud', pierre: '#b8683e', dust: [.82, .44, .24],
+    light: { col: '#ffb273', int: 5.6, env: 1, exp: 1.08, tint: [1.06, 1, .90] }, sky: { h: [1.05, .62, .36], m: [.42, .46, .56], t: [.12, .22, .42], g: [1.3, .64, .24], c: [.70, .50, .42], cl: [2.1, 1.2, .7], sol: [.42, .19, .09], n: .6 }, fog: { a: [.62, .36, .24], b: [1.0, .58, .32], g: [1.4, .7, .28], k: .75 },
+    pal: { sand: [[.52, .21, .09], [.76, .40, .21]], herbe: [[.24, .22, .07], [.42, .36, .13]], rr: [[.34, .10, .045], [.70, .30, .14]], terre: [[.46, .20, .10], [.70, .37, .21]], terre2: [[.48, .21, .10], [.72, .38, .21]] },
+    veg: { pine: 420, cactus: 700, tuft: 6500, tuftHue: [.12, .05, .36, .62], hue: [70, 20] }, carte: { a: [204, 104, 60], b: [112, 110, 62], c: [170, 120, 70], d: [180, 96, 60], eau: [40, 104, 110] },
+    height(x, z, H) { const n = fbm(x * .0025 + 17, z * .0025 + 27, 3), m = fbm(x * .012, z * .012, 4), d = Math.abs(z - 40 + 260 * Math.sin(x * .0020 + 2.2) + 50 * Math.sin(x * .009)) * .86; let h = 17 + (n - .45) * 58 + (m - .5) * 12 + bord(x, z, H) * (80 + m * 90); h = table(Math.max(h, 4), x, z, M_CAN); return village(canal(h, d + (m - .5) * 26, 13, 40, -2.6), x, z); },
+    biome(x, z) { const d = Math.abs(z - 40 + 260 * Math.sin(x * .0020 + 2.2) + 50 * Math.sin(x * .009)), g = 1 - ss(60, 130, d); return { canyon: 1 - g * .85, alp: 0, forest: g * .3, field: 0 }; },
+    hway: [[-1345, -640], [-1000, -700], [-540, -620], [-40, -680], [480, -620], [920, -700], [1345, -640]], ix: [2, 4], br: [3, 5],
+    hubs: [[360, 210, 'Fer-à-Cheval'], [1040, 300, 'Mesa Verde'], [1140, -260, 'Le Mirador'], [660, -1080, 'Vieille-Mine'], [-160, -1120, 'Les Aiguilles'], [-860, -1100, 'Roche-Percée'], [-1140, -180, 'Le Ranch'], [-560, 60, 'Gué-Rouge'], [-1000, 820, 'Les Orgues'], [-300, 900, 'Coyote'], [420, 1080, 'Station-Sud'], [1080, 1000, 'La Corniche']], ring: 8
+  },
+  collines: {
+    name: 'Les Collines', km: '3 km', txt: 'Vignes, cyprès et routes blanches dans la lumière du matin', N: 1024, CELL: 3, sun: [-.62, .42, -.66], seed: 95, style: 'sud', pierre: '#d8c7a2', dust: [.86, .74, .56],
+    light: { col: '#ffdcae', int: 5.0, env: 1.05, exp: 1.06, tint: [1.03, 1, .95] }, sky: { h: [.96, .80, .66], m: [.44, .58, .72], t: [.13, .28, .50], g: [1.0, .68, .38], c: [.82, .76, .74], cl: [1.9, 1.55, 1.25], sol: [.34, .32, .16], n: .56 }, fog: { a: [.62, .58, .54], b: [.98, .80, .60], g: [1.1, .8, .45], k: 1.05 }, eau: { a: [.05, .22, .20], b: [.014, .075, .09] },
+    pal: { herbe: [[.17, .22, .045], [.42, .40, .115]], sec: [.52, .44, .19], terre: [[.52, .42, .29], [.80, .69, .52]], neige: [900, 901] }, veg: { pine: 0, tree: 2300, tuft: 15000, hue: [70, 24], sat: 32, tint: [.15, .10], tuftHue: [.16, .06, .5, .62] }, carte: { a: [214, 180, 130], b: [104, 126, 70], c: [172, 172, 94], d: [160, 150, 110], eau: [60, 126, 130] },
+    height(x, z, H) { const n = fbm(x * .0036 + 3, z * .0036 + 51, 3), m = fbm(x * .009, z * .009, 3), d = Math.abs(x + 60 + 280 * Math.sin(z * .0022 + .6)) * .86; let h = 24 + (n - .45) * 125 + (m - .5) * 22 + bord(x, z, H) * (40 + n * 60); h = Math.max(h, 3.4); if (z < 40) h = canal(h, d + (m - .5) * 20, 9, 40, -2.4); return village(h, x, z); },
+    biome(x, z) { const f = ss(.60, .70, fbm(x * .0056 + 41, z * .0056, 3)); return { canyon: 0, alp: 0, forest: f, field: 1 - f }; },
+    hway: [[-1345, -900], [-1000, -860], [-520, -940], [0, -860], [500, -920], [940, -860], [1345, -900]], ix: [1, 5], br: [3, 2],
+    hubs: [[420, 180, 'Poggio'], [1060, 160, 'San Marzio'], [1120, -440, 'Les Oliviers'], [480, -460, 'Le Pressoir'], [-460, -380, 'Belvédère'], [-1100, -420, 'Castelvieux'], [-1040, 220, 'La Chapelle'], [-460, 160, 'Cantina'], [-940, 940, 'Monte-Alto'], [-200, 1080, 'Tuileries'], [440, 980, 'Les Cyprès'], [1080, 980, 'Pieve']], ring: 8
   }
 };
 

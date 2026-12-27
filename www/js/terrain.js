@@ -91,8 +91,13 @@ export function buildTerrain() {
   }
   const hway = ISLE ? [] : poly(CFG.hway || HWAY, 'H'), paths = []; let loop = net ? null : poly(ISLE ? LOOP_I : LOOP, 'M', true); if (REG) for (const c of ROUNDS) poly([0, 7, 6, 5, 4, 3, 2, 1].map(k => rp(c[0], c[1], k)), 'M', true, true);
   for (const [c, ...p] of net ? net.roads : ISLE ? ROADS_I : ROADS) paths.push({ c: c[0], n: poly(p, c[0], false, false, c[1]) });
-  // adoucir les coudes trop secs
-  if (net) { const P = paths.flatMap(p => p.n.slice(1, -1).map((i, k) => [p.n[k], i, p.n[k + 2]])).filter(([, i]) => nodes[i].e.length === 2); for (let t = 0; t < 40; t++) for (const [a, i, b] of P) { const A = nodes[a], n = nodes[i], C = nodes[b], ux = n.x - A.x, uz = n.z - A.z, vx = C.x - n.x, vz = C.z - n.z, c = (ux * vx + uz * vz) / (Math.hypot(ux, uz) * Math.hypot(vx, vz) || 1); if (c < .93) { n.x += ((A.x + C.x) / 2 - n.x) * .5; n.z += ((A.z + C.z) / 2 - n.z) * .5; } } for (const n of nodes) for (const e of n.e) { const L = Math.max(.3, Math.hypot(nodes[e[0]].x - n.x, nodes[e[0]].z - n.z)); e[4] = e[1] > 1e-3 ? Math.max(.1, e[4] * L / e[1]) : L; e[1] = L; } }
+  // adoucir les virages : rayon minimal par route, un quart des petits chemins restent sinueux ; la route la plus droite traverse les carrefours sans coude
+  { const Rv = rng((CFG.seed || 5) + 77), ends = new Map(), fixe = i => nodes[i].c === 'H' || Math.abs(nodes[i].x) < 125 && nodes[i].z > 160 && nodes[i].z < 325, pts = paths.filter(p => p.c !== 'V' && p.n.length > 6), dir = (n, e) => { const a = nodes[n[e ? n.length - 1 : 0]], b = nodes[n[e ? n.length - 5 : 4]], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / L, (b.z - a.z) / L]; };
+    pts.forEach(p => [0, 1].forEach(e => { const k = p.n[e ? p.n.length - 1 : 0]; if (!ends.has(k)) ends.set(k, []); ends.get(k).push([p, e]); }));
+    const J = []; for (const [k, L] of ends) { if (L.length < 2 || fixe(k)) continue; let best = -.2, pr; for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const u = dir(L[a][0].n, L[a][1]), v = dir(L[b][0].n, L[b][1]), d = -(u[0] * v[0] + u[1] * v[1]); if (d > best) { best = d; pr = [L[a], L[b]]; } } if (pr) { const [A, B] = pr.map(([p, e]) => (e ? p.n.slice(-12) : p.n.slice(0, 12).reverse())); J.push({ n: [...A, ...B.reverse().slice(1)], r: 24 }); } }
+    const L = [...pts.map(p => ({ n: p.n, r: p.c === 'P' ? (Rv() < .25 ? 17 : 34) : p.c === 'S' ? (Rv() < .2 ? 22 : 42) : 50 })), ...J];
+    for (let t = 0; t < 260; t++) for (const { n, r } of L) for (const w of t % 3 ? [2, 4] : [1, 6]) for (let k = w; k < n.length - w; k++) { if (fixe(n[k])) continue; const A = nodes[n[k - w]], N = nodes[n[k]], C = nodes[n[k + w]], mx = (A.x + C.x) / 2 - N.x, mz = (A.z + C.z) / 2 - N.z, o = Math.hypot(mx, mz), h = Math.hypot(C.x - A.x, C.z - A.z) / 2, m = Math.max(h, w * 1.5) ** 2 / (2 * r); if (o > m) { const f = .35 * (1 - m / o); N.x += mx * f; N.z += mz * f; } }
+    for (const n of nodes) for (const e of n.e) { const D = Math.max(.3, Math.hypot(nodes[e[0]].x - n.x, nodes[e[0]].z - n.z)); e[4] = e[1] > 1e-3 ? Math.max(.1, e[4] * D / e[1]) : D; e[1] = D; } }
   // style de bord de chaque chemin, d'après le paysage traversé
   const sect = []; { const Rb = rng(CFG.seed || 5); for (const p of paths) { let i = 0, prev, ps; const n = p.n.length; while (i < n - 1) { let e = p.c === 'V' ? n - 1 : Math.min(n - 1, i + 46 + (Rb() * 30 | 0)); if (n - 1 - e < 26) e = n - 1; const ids = p.n.slice(i, e + 1), m = nodes[ids[ids.length >> 1]], b = biome(m.x, m.z), k = CFG.snowy ? 'neige' : b.forest > .5 ? 'bois' : b.canyon > .5 ? 'sec' : 'champs', L = CFG.bords[k][p.c] || (p.c === 'M' ? ['net', 'net', 'muret'] : null);
     let bord = p.c === 'V' ? 'bordure' : L ? L[Rb() * L.length | 0] : 'net', surf = p.c === 'V' ? 0 : [0, 0, 1, 2, 3][Rb() * 5 | 0]; if (bord === prev && L) bord = L[Rb() * L.length | 0]; if (surf === ps) surf = (surf + 2) % 4; if (surf === 1 && p.c === 'M') surf = 2; prev = bord; ps = surf; if (surf === 1 && bord === 'flou') bord = 'net';
@@ -149,20 +154,22 @@ export function buildTerrain() {
 
   // --- maillage par blocs, deux niveaux de détail, jupes contre les fissures ---
   const group = new THREE.Group(), C = 32;
+  const INDEX = {};
   function grid(ci, cj, st, span = 1) {
-    const n = C * span / st, pos = [], nor = [], idx = [], nv = new THREE.Vector3();
-    for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) {
-      const gi = ci * C + clamp(i, 0, n) * st, gj = cj * C + clamp(j, 0, n) * st, x = gi * CELL - HALF, z = gj * CELL - HALF, skirt = i < 0 || j < 0 || i > n || j > n;
-      pos.push(x, H[gj * W + gi] - (skirt ? 2.5 * st : 0), z); normal(x, z, nv, CELL); nor.push(nv.x, nv.y, nv.z);
+    const n = C * span / st, w = n + 3, pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3), nv = new THREE.Vector3(); let o = 0, lo = 1e9, hi = -1e9;
+    for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++, o += 3) {
+      const gi = ci * C + clamp(i, 0, n) * st, gj = cj * C + clamp(j, 0, n) * st, x = gi * CELL - HALF, z = gj * CELL - HALF, skirt = i < 0 || j < 0 || i > n || j > n, y = H[gj * W + gi] - (skirt ? 2.5 * st : 0);
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; if (y < lo) lo = y; if (y > hi) hi = y; normal(x, z, nv, CELL); nor[o] = nv.x; nor[o + 1] = nv.y; nor[o + 2] = nv.z;
     }
-    const w = n + 3; for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+    if (!INDEX[n]) { const idx = []; for (let j = 0; j < n + 2; j++) for (let i = 0; i < n + 2; i++) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); } INDEX[n] = new THREE.BufferAttribute(new Uint16Array(idx), 1); }
+    const g = new THREE.BufferGeometry(), r = n * st * CELL / 2; g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(INDEX[n]);
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ci * C * CELL - HALF + r, (lo + hi) / 2, cj * C * CELL - HALF + r), Math.hypot(r, r, (hi - lo) / 2)); return g;
   }
   const T = { nodes, loop, hway, paths, sect, pen: new Float32Array(nodes.length), segs, decks, map, map2, map3, ground, groundNormal, deckAt, height, normal, roadDist, group };
   T.half = HALF; T.zoneAt = (i, j) => { const k = (j * W + i) * 4; return [bd[k + 1] / 255, bd[k + 2] / 255, bd[k + 3] / 255]; };
   const SP = 4, tiles = [], HB = SP * C * CELL / 2;
   T.mesh = mat => { T.mat = mat; for (let j = 0; j < N / C / SP; j++) for (let i = 0; i < N / C / SP; i++) { const m = new THREE.Mesh(grid(i * SP, j * SP, 4, SP), mat); m.receiveShadow = true; group.add(m); const t = { m, x: (i + .5) * 2 * HB - HALF, z: (j + .5) * 2 * HB - HALF, c: [] }; for (let q = 0; q < SP; q++) for (let p = 0; p < SP; p++) t.c.push({ a: null, b: null, i: i * SP + p, j: j * SP + q, x: (i * SP + p + .5) * C * CELL - HALF, z: (j * SP + q + .5) * C * CELL - HALF }); tiles.push(t); } };
-  T.lod = (p, d) => { let made = 0; for (const t of tiles) { const near = Math.hypot(Math.max(Math.abs(p.x - t.x) - HB, 0), Math.max(Math.abs(p.z - t.z) - HB, 0)) < d; t.m.visible = !near; if (near) t.on = 1; else if (!t.on) continue; else t.on = 0; for (const c of t.c) { const q = Math.hypot(c.x - p.x, c.z - p.z), fin = near && q < d; if (fin && !c.a && (made < 2 || q < 90)) { made++; c.a = new THREE.Mesh(grid(c.i, c.j, 1), T.mat); c.a.receiveShadow = c.a.castShadow = true; group.add(c.a); } if (near && !(fin && c.a) && !c.b) { c.b = new THREE.Mesh(grid(c.i, c.j, 4), T.mat); c.b.receiveShadow = true; group.add(c.b); } if (c.a) c.a.visible = fin; if (c.b) c.b.visible = near && !(fin && c.a); } } };
+  T.lod = (p, d, tout) => { let made = 0; for (const t of tiles) { const near = Math.hypot(Math.max(Math.abs(p.x - t.x) - HB, 0), Math.max(Math.abs(p.z - t.z) - HB, 0)) < d; t.m.visible = !near; if (near) t.on = 1; else if (!t.on) continue; else t.on = 0; for (const c of t.c) { const q = Math.hypot(c.x - p.x, c.z - p.z), fin = near && q < d; if (fin && !c.a && (tout || !made)) { made++; c.a = new THREE.Mesh(grid(c.i, c.j, 1), T.mat); c.a.receiveShadow = true; group.add(c.a); } if (near && !(fin && c.a) && !c.b) { c.b = new THREE.Mesh(grid(c.i, c.j, 4), T.mat); c.b.receiveShadow = true; group.add(c.b); } if (c.a) c.a.visible = fin; if (c.b) c.b.visible = near && !(fin && c.a); } } };
   T.nearest = (x, z) => { let b = 0, bd = 1e9; for (const n of nodes) { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; b = n.i; } } return b; };
   T.field = target => { // coût jusqu'à la cible (Dijkstra) : les petites routes sont favorisées
     const D = new Float64Array(nodes.length).fill(1e9), heap = [[0, target]]; D[target] = 0;

@@ -1,7 +1,7 @@
 // Ambiances de bord de route : chaque tronçon de 200 à 300 m a son décor (allée, galerie, arche, orgues, vignes…)
 import * as THREE from 'three';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
-import { rng, noise3, clamp, lerp, biome, CLS, CFG, ISLE } from './terrain.js';
+import { rng, noise3, clamp, lerp, biome, CLS, CFG, ISLE, MAP } from './terrain.js';
 import { pbr } from './materials.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), COUL = ['#d8402a', '#f0a51e', '#1f8f86', '#f3e2bd', '#35607a'];
@@ -39,10 +39,10 @@ export function buildScenes({ T, W, B, free, circle, wall, side, pt, runs, sweep
   const G4 = (x, z, ry, y) => { for (const o of [-1.4, 0, 1.4]) circle({ x: x + Math.sin(ry) * o, z: z + Math.cos(ry) * o, r: 1.1, top: y + 1.6 }); };
   const champ = (q, list, row, step) => { for (const u of [-1, 1]) for (let r = 0; r < 6; r++) for (let i = 1; i < q.P.length - 1; i++) for (let k = 0; k * step < 4; k++) { const [x, z] = pos(q, i, u, 2.8 + r * row, k * step - 2); if (list.length < 9000 && roadDist(x, z) > 2 && height(x, z) > 1.5 && T.deckAt(x, z) < -1e8 && free(x, z, .4)) list.push({ x, y: height(x, z), z, s: .85 + R() * .3, ry: list === vignes ? 0 : R() * .8 - .4 }); } };
   // on tire un décor différent du précédent, selon le paysage traversé
-  const LOT = { nord: ['foret', 'galerie', 'poteaux', 'rochers', 'fanions', 'bois', 'allee', ''], desert: ['oasis', 'arche', 'poteaux', 'rochers', 'cactus', 'colonnes', 'menhirs', 'fanions', ''], pierre: ['orgues', 'arche', 'poteaux', 'menhirs', 'foret', 'galerie', 'rochers', ''], automne: ['allee', 'galerie', 'haie', 'verger', 'vignes', 'bottes', 'foret', 'poteaux', 'cypres', ''] }[st];
+  const LOT = { nord: ['foret', 'galerie', 'poteaux', 'rochers', 'fanions', 'bois', 'allee', ''], desert: ['oasis', 'arche', 'poteaux', 'rochers', 'cactus', 'colonnes', 'menhirs', 'fanions', ''], pierre: ['orgues', 'arche', 'poteaux', 'menhirs', 'foret', 'galerie', 'rochers', ''], automne: ['allee', 'galerie', 'haie', 'verger', 'vignes', 'bottes', 'foret', 'poteaux', 'cypres', ''] }[st], PROPRE = { alpages: ['foret', 'galerie', 'poteaux', 'rochers', 'menhirs', 'bottes', 'haie', 'allee', ''], savane: ['poteaux', 'arche', 'rochers', 'menhirs', 'allee', 'fanions', 'galerie', ''], archipel: ['oasis', 'allee', 'fanions', 'poteaux', 'colonnes', 'oasis', 'arche', ''], canyon: ['arche', 'rochers', 'cactus', 'poteaux', 'menhirs', 'orgues', 'arche', ''], collines: ['cypres', 'vignes', 'allee', 'tournesols', 'verger', 'cypres', 'haie', 'colonnes', 'bottes', ''], nuit: ['poteaux', 'allee', 'galerie', 'foret', 'fanions', 'haie', 'verger', ''] }[MAP];
   const SUD = { bois: ['foret', 'bois', 'rochers', 'poteaux', ''], sec: ['arche', 'rochers', 'menhirs', 'poteaux', ''], champs: ['allee', 'tournesols', 'cypres', 'haie', 'bottes', 'verger', 'poteaux', 'vignes', 'fanions', ''] }, ILE = ['allee', 'arche', 'poteaux', 'fanions', 'oasis', 'menhirs', ''];
   const recent = [], bag = {};
-  for (const s of T.sect) { if (s.c === 'V' || s.n.length < 14) continue; const m = nodes[s.n[s.n.length >> 1]], b = biome(m.x, m.z), key = LOT ? 'x' : ISLE ? 'i' : b.forest > .5 ? 'bois' : b.canyon > .5 ? 'sec' : 'champs', src = LOT || (ISLE ? ILE : SUD[key]); if (Math.hypot(m.x, m.z - 228) < 130) continue;
+  for (const s of T.sect) { if (s.c === 'V' || s.n.length < 14) continue; const m = nodes[s.n[s.n.length >> 1]], b = biome(m.x, m.z), key = LOT || PROPRE ? 'x' : ISLE ? 'i' : b.forest > .5 ? 'bois' : b.canyon > .5 ? 'sec' : 'champs', src = PROPRE || LOT || (ISLE ? ILE : SUD[key]); if (Math.hypot(m.x, m.z - 228) < 130) continue;
     const vu = bag[key] ||= {}, k = [...new Set(src)].filter(v => !recent.includes(v)).map(v => [(vu[v] || 0) + R() * 1.6, v]).sort((a, b) => a[0] - b[0])[0][1]; vu[k] = (vu[k] || 0) + 1; recent.push(k); if (recent.length > 2) recent.shift(); s.scene = k; if (!k) continue;
     const g = runs(s.n, 3).sort((a, b) => b.length - a.length)[0]; if (!g || g.length < 9) continue; const ids = g.filter(i => !nodes[i].deck); if (ids.length < g.length) continue; out.n[k] = (out.n[k] || 0) + 1; S[k]({ P: g.map(i => pt(i)), hw: CLS[s.c].hw }); }
   const mat = pbr('cloth', { vertexColors: true, side: THREE.DoubleSide }, { trans: .4 });
