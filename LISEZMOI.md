@@ -1,4 +1,8 @@
-# Tournée Turbo pour iPhone
+# Tournée Turbo
+
+Jeu : https://julieklein34-web.github.io/tournee-turbo/ (ouvrir dans Safari, puis Partager > Sur l'écran d'accueil). Chaque modification de `www/` met le site à jour.
+
+# App iPhone native (facultatif)
 
 iOS 16 ou plus récent. Le jeu est dans `www/`, l'enveloppe iPhone dans `App/`. Tout fonctionne hors ligne.
 
@@ -11,7 +15,7 @@ iOS 16 ou plus récent. Le jeu est dans `www/`, l'enveloppe iPhone dans `App/`. 
 Avec un compte gratuit, l'app cesse de s'ouvrir au bout de 7 jours : il suffit de relancer ▶.
 
 ## Sans Mac
-1. À chaque modification, GitHub compile l'app sur un Mac et la dépose dans la page **Releases** du dépôt.
+1. Onglet **Actions** > App iPhone > **Run workflow** : GitHub compile l'app sur un Mac et la dépose dans la page **Releases** du dépôt.
 2. Télécharge `TourneeTurbo.ipa` depuis un ordinateur Windows.
 3. Ce fichier n'est pas signé. Un outil tiers comme Sideloadly le signe avec un compte Apple et l'installe par câble. Avec un compte gratuit, il faut recommencer tous les 7 jours.
 
