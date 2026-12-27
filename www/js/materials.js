@@ -101,6 +101,12 @@ const KIND = {
   diffuseColor.rgb*=.80+.3*d1.r; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.42,.27,.18),vec3(.56,.38,.26),d2.g),worn*.85);
   diffuseColor.rgb*=mix(.55,1.,smoothstep(-.1,.9,g+d1.r*.4)); roughnessFactor=.88;
   Nn=triN(P*.35,Nn,w,.45+worn*.8,.6);`,
+  peint: `
+  vec3 w=triW(Nn); vec4 d1=triD(P*.16,w),d2=triD(P*.7,w); float g=P.y-isle(P.xz).r;
+  float worn=smoothstep(.76,.86,d1.a+(1.-smoothstep(0.,1.6,g))*.22);
+  diffuseColor.rgb*=.92+.2*d1.r; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.42,.27,.18),vec3(.56,.38,.26),d2.g),worn*.7);
+  diffuseColor.rgb*=mix(.55,1.,smoothstep(-.1,.9,g+d1.r*.4)); roughnessFactor=.88;
+  Nn=triN(P*.35,Nn,w,.45+worn*.8,.6);`,
   roof: `
   vec3 hz=normalize(vec3(-Nn.z,0.,Nn.x)+1e-4); vec2 t=vec2(dot(P,hz)*3.2,P.y*4.4); float row=floor(t.y); float cx=fract(t.x)-.5; float fy=fract(t.y);
   float id=fract(sin(dot(vec2(floor(t.x),row),vec2(12.9,78.2)))*43758.5); vec4 d1=triD(P*.2,triW(Nn));

@@ -27,7 +27,7 @@ function beast(k) {
 }
 
 export function buildLife({ scene, T, W, B, free, circle, G }) {
-  const R = rng(77), { height, roadDist, nodes } = T, L = { stamps: [], marks: {} }, mark = (k, x, z, d) => (L.marks[k] ||= []).push([x, z, d]), tick = [], cloth = pbr('cloth', { vertexColors: true, side: THREE.DoubleSide }, { trans: .35 });
+  const R = rng(77), { height, roadDist, nodes } = T, L = { stamps: [], marks: {} }, mark = (k, x, z, d, ry) => (L.marks[k] ||= []).push([x, z, d, ry]), tick = [], cloth = pbr('cloth', { vertexColors: true, side: THREE.DoubleSide }, { trans: .35 });
   const flat = (x, z, r) => { let a = 1e9, b = -1e9; for (const [i, j] of [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]]) { const h = height(x + i, z + j); a = Math.min(a, h); b = Math.max(b, h); } return a < 1.6 ? 99 : b - a; };
   const find = (x0, z0, r0, r1, rad, tol) => { for (let i = 0; i < 90; i++) { const a = R() * 6.283, r = lerp(r0, r1, R()), x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (Math.max(Math.abs(x), Math.abs(z)) < HALF - 60 && roadDist(x, z) > rad + 1.5 && flat(x, z, rad) < tol && free(x, z, rad)) return [x, z]; } };
   const byRoad = (near, far, rad, tol) => { for (let i = 0; i < 80; i++) { const s = T.segs[R() * T.segs.length | 0]; if (s[2] === 'H') continue; const n = nodes[s[0]], p = find(n.x, n.z, near, far, rad, tol); if (p) return p; } };
@@ -39,7 +39,7 @@ export function buildLife({ scene, T, W, B, free, circle, G }) {
     const p = find(h.x, h.z, 16, 75, 5.5, 2.2); if (!p) continue; const [x, z] = p; at(x, z, Math.atan2(h.x - x, h.z - z));
     if (CFG.style === 'desert') { B.box(wk, 7, 6, 7, wall, 0, 1.6, 0); B.add('roof', new THREE.SphereGeometry(3, 22, 12, 0, 6.3, 0, 1.6), roof, 0, 4.6, 0); B.box(wk, 2, 15, 2, wall, 3.6, 5.6, -3); B.add('roof', new THREE.SphereGeometry(1.15, 14, 9), roof, 3.6, 13.6, -3); B.box('warm', 1.1, 1.3, 2.04, '#fff', 3.6, 11.4, -3); }
     else { const s = CFG.style === 'nord' ? 1.9 : 1.1; B.box(wk, 5.6, 7.5, 9, wall, 0, 2.2, -2.5); const g = new THREE.CylinderGeometry(.01, 4.4, 2.6 * s, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 1.55); B.add('roof', g, roof, 0, 5.9 + 1.3 * s, -2.5); B.box(wk, 3.2, 14, 3.2, wall, 0, 5, 3.2); B.box('rock', 3.6, .3, 3.6, '#fff', 0, 9.2, 3.2); for (const r of [0, 1]) B.box('void', r ? 3.3 : 1.1, 1.7, r ? 1.1 : 3.3, '#000', 0, 10.5, 3.2); B.add('roof', new THREE.CylinderGeometry(.02, 2.55, 3.4 * s, 4, 1).rotateY(Math.PI / 4), roof, 0, 12 + 1.7 * s, 3.2); B.cyl('dark', .05, 1.4, '#2a2420', 0, 12.6 + 3.4 * s, 3.2); B.box('wood', 1.5, 2.5, .2, '#5a3a26', 0, 1.2, 4.85); B.add('warm', new THREE.CylinderGeometry(.62, .62, .1, 18).rotateX(Math.PI / 2), '#fff', 0, 5.4, 4.84); }
-    B.base = null; box(x, z, 5, 14); mark('eglise', x, z, 30);
+    B.base = null; box(x, z, 5, 14); mark('eglise', x, z, 30, Math.atan2(h.x - x, h.z - z));
   }
   // moulins aux ailes qui tournent
   for (let i = 0; i < (SET.moulin || 0); i++) {
